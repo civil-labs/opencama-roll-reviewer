@@ -1,65 +1,82 @@
 name: CI
 
+# Adapted from opencama-record-keeper's ci.yml, for an Nx workspace and two
+# images. docs/github-setup.md lists the checks main requires, so every job here
+# runs on every pull request: a required check that never starts blocks merging.
 on:
-  push:
-    branches:
-      - main
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
   pull_request:
-    branches:
-      - main
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
 
 jobs:
-  validate:
-    name: Lint, Test & Build Validation
+  check:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - name: Test the image promotion script
+        run: sh scripts/promote-image_test.sh
+      - uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm test
+      # Typechecks too: every build script runs tsc.
+      - run: pnpm build
+
+  # Builds each image and runs its own test. Pull requests only: on main,
+  # images.yml builds, tests and publishes them.
+  build-image:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [frontend, backend]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          fetch-depth: 0
+          context: .
+          file: apps/${{ matrix.service }}/Dockerfile
+          load: true
+          push: false
+          tags: roll-reviewer-${{ matrix.service }}:ci
+          platforms: linux/amd64
+          cache-from: type=gha,scope=image-${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=image-${{ matrix.service }}
+      - run: sh "apps/${{ matrix.service }}/image-test.sh" "roll-reviewer-${{ matrix.service }}:ci"
 
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 9.15.4
-          run_install: false
+  # One required check for both images.
+  image:
+    needs: build-image
+    if: ${{ always() && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check every image job
+        env:
+          BUILD: ${{ needs.build-image.result }}
+        run: |
+          echo "build-image: $BUILD"
+          test "$BUILD" = success
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: 'pnpm'
-
-      - name: Set up Nx SHAs
-        uses: nrwl/nx-set-shas@v4
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Restore Nx cache
-        uses: actions/cache@v4
-        with:
-          path: .nx/cache
-          key: nx-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
-          restore-keys: |
-            nx-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
-            nx-${{ runner.os }}-
-
-      - name: Run Linters via Nx
-        run: pnpm exec nx affected -t lint --output-style=stream
-
-      - name: Run Unit Tests via Nx
-        run: pnpm exec nx affected -t test --output-style=stream
-
-      - name: Verify Builds via Nx
-        run: pnpm exec nx affected -t build --output-style=stream
+  # Copied from civil-os's ci.yml. This repository is public, so no tracked file
+  # may name a customer.
+  customer-data:
+    name: No customer-specific data
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - name: Check tracked files against CUSTOMER_DENYLIST
+        env:
+          CUSTOMER_DENYLIST: ${{ secrets.CUSTOMER_DENYLIST }}
+        run: sh scripts/check-denylist.sh
