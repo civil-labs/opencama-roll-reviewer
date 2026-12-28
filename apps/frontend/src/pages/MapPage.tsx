@@ -16,7 +16,7 @@ export const MapPage: React.FC = () => {
     mapInstance.current = new maplibregl.Map({
       container: mapContainer.current,
       style: '/api/map/style.json',
-      center: [-85.7585, 38.2527], // Default jurisdiction coordinates (Louisville / Jefferson County)
+      center: [-85.7585, 38.2527], // Default map center
       zoom: 12,
     });
 
