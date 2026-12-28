@@ -1,0 +1,107 @@
+name: Images
+
+# main builds, tests and pushes :sha-<short> for each app, with attested
+# provenance. A release tag vX.Y.Z adds that tag to the main images for the same
+# commit, without rebuilding. Adapted from opencama-record-keeper's images.yml.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE_BASE: ghcr.io/civil-labs/opencama-roll-reviewer
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      attestations: write
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [frontend, backend]
+    env:
+      IMAGE: ghcr.io/civil-labs/opencama-roll-reviewer/${{ matrix.service }}
+      # promote computes the same sha-<7> tag; pinned so they can't drift.
+      DOCKER_METADATA_SHORT_SHA_LENGTH: "7"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          # Never publish :latest.
+          flavor: latest=false
+          tags: |
+            type=sha,prefix=sha-
+      - id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/${{ matrix.service }}/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          platforms: linux/amd64
+          # The same scopes as ci.yml's build-image job, so each reuses the other's layers.
+          cache-from: type=gha,scope=image-${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=image-${{ matrix.service }}
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+      # Test the image that was published, not a local rebuild.
+      - name: Test the pushed image
+        run: sh "apps/${{ matrix.service }}/image-test.sh" "$IMAGE@${{ steps.push.outputs.digest }}"
+
+  promote:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    # The script waits up to 20 min for the main build of the tagged commit.
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [frontend, backend]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Test the promotion script
+        run: sh scripts/promote-image_test.sh
+      - name: Promote sha-<short> to the release tag
+        env:
+          COMMIT_SHA: ${{ github.sha }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          SERVICE: ${{ matrix.service }}
+        run: |
+          {
+            echo "| Image | Tag | Digest |"
+            echo "|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          sh scripts/promote-image.sh "$IMAGE_BASE/$SERVICE" "$COMMIT_SHA" "$RELEASE_TAG" >> "$GITHUB_STEP_SUMMARY"

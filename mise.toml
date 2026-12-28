@@ -1,0 +1,4 @@
+[tools]
+# The same versions as the Dockerfiles and package.json's packageManager.
+node = "20.20.2"
+pnpm = "9.15.4"
