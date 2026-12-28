@@ -1,0 +1,26 @@
+name: Customer data
+
+# Copied from civil-os's ci.yml. This repository is public, so no tracked file
+# may name a customer. It's a workflow of its own because ci.yml skips changes
+# that only touch docs, and docs need this check too.
+#
+# CUSTOMER_DENYLIST is an organization secret shared with this repository.
+# Without it (on forks, for example), the check passes with a warning.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  customer-data:
+    name: No customer-specific data
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - name: Check tracked files against CUSTOMER_DENYLIST
+        env:
+          CUSTOMER_DENYLIST: ${{ secrets.CUSTOMER_DENYLIST }}
+        run: sh scripts/check-denylist.sh
