@@ -37,6 +37,6 @@ ENV NODE_ENV=production
 # Copy self-contained deployed application
 COPY --from=builder /app/deploy ./
 
-EXPOSE 3001
+EXPOSE 4310
 
 CMD ["node", "dist/index.js"]

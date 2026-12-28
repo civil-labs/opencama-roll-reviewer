@@ -36,9 +36,9 @@ else
   echo "FAIL the log doesn't name OC_RR_OIDC_ISSUER"; failed=1
 fi
 
-container=$(docker run -d -p 127.0.0.1::3001 \
+container=$(docker run -d -p 127.0.0.1::4310 \
   -e OC_RR_OIDC_ISSUER=https://idp.example.test "$image")
-port=$(docker port "$container" 3001/tcp | head -n 1 | sed 's/.*://')
+port=$(docker port "$container" 4310/tcp | head -n 1 | sed 's/.*://')
 base="http://127.0.0.1:$port"
 
 i=0
