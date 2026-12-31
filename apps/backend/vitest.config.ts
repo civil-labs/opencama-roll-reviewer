@@ -8,7 +8,7 @@ export default defineConfig({
   test: {
     env: {
       OC_RR_NODE_ENV: 'test',
-      OC_RR_OIDC_ISSUER: 'http://localhost:8080/default',
+      OC_RR_OIDC_ISSUER: 'http://localhost:4380/default',
     },
     exclude: ['dist/**', 'node_modules/**'],
   },

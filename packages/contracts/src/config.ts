@@ -17,7 +17,7 @@ export const OC_RR_ConfigSchema = z.object({
   OC_RR_NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
 
   /** Server Port - automatically coerced from string */
-  OC_RR_PORT: z.coerce.number().default(3001),
+  OC_RR_PORT: z.coerce.number().default(4310),
 
   /** Log Level - defaults to 'debug', case-insensitive, supports LOG_LEVEL fallback */
   OC_RR_LOG_LEVEL: z.preprocess((val) => {
@@ -38,7 +38,7 @@ export const OC_RR_ConfigSchema = z.object({
   OC_RR_OIDC_AUTH_URL: z.url('OC_RR_OIDC_AUTH_URL must be a valid URL').optional().or(z.literal('').transform(() => undefined)),
   OC_RR_OIDC_CLIENT_ID: z.string().min(1, 'OC_RR_OIDC_CLIENT_ID is required').default('rollreviewer-client'),
   OC_RR_OIDC_CLIENT_SECRET: z.string().min(1, 'OC_RR_OIDC_CLIENT_SECRET is required').default('rollreviewer-secret'),
-  OC_RR_OIDC_REDIRECT_URI: z.url('OC_RR_OIDC_REDIRECT_URI must be a valid URL').default('http://localhost:3001/api/auth/callback'),
+  OC_RR_OIDC_REDIRECT_URI: z.url('OC_RR_OIDC_REDIRECT_URI must be a valid URL').default('http://localhost:4310/api/auth/callback'),
   OC_RR_OIDC_SCOPES: z.string().default('openid profile email'),
 
   /** Valkey Connection URL */

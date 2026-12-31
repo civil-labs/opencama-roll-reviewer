@@ -12,19 +12,19 @@ describe('Map Proxy Route & URL Resolver', () => {
     const basemapUrl = 'https://demotiles.maplibre.org/style.json';
 
     it('should resolve /api/map to the basemap URL', () => {
-      const url = resolveTargetUrl('/api/map', 'http://localhost:3001/api/map', basemapUrl);
+      const url = resolveTargetUrl('/api/map', 'http://localhost:4310/api/map', basemapUrl);
       expect(url.toString()).toBe('https://demotiles.maplibre.org/style.json');
     });
 
     it('should resolve /api/map/ to the basemap URL', () => {
-      const url = resolveTargetUrl('/api/map/', 'http://localhost:3001/api/map/', basemapUrl);
+      const url = resolveTargetUrl('/api/map/', 'http://localhost:4310/api/map/', basemapUrl);
       expect(url.toString()).toBe('https://demotiles.maplibre.org/style.json');
     });
 
     it('should resolve /api/map/style.json to the basemap URL', () => {
       const url = resolveTargetUrl(
         '/api/map/style.json',
-        'http://localhost:3001/api/map/style.json',
+        'http://localhost:4310/api/map/style.json',
         basemapUrl
       );
       expect(url.toString()).toBe('https://demotiles.maplibre.org/style.json');
@@ -33,7 +33,7 @@ describe('Map Proxy Route & URL Resolver', () => {
     it('should resolve relative tile paths against the basemap URL', () => {
       const url = resolveTargetUrl(
         '/api/map/tiles/tiles.json',
-        'http://localhost:3001/api/map/tiles/tiles.json',
+        'http://localhost:4310/api/map/tiles/tiles.json',
         basemapUrl
       );
       expect(url.toString()).toBe('https://demotiles.maplibre.org/tiles/tiles.json');
@@ -42,7 +42,7 @@ describe('Map Proxy Route & URL Resolver', () => {
     it('should preserve query parameters from incoming request', () => {
       const url = resolveTargetUrl(
         '/api/map/tiles/1/2/3.pbf',
-        'http://localhost:3001/api/map/tiles/1/2/3.pbf?key=secret&v=2',
+        'http://localhost:4310/api/map/tiles/1/2/3.pbf?key=secret&v=2',
         basemapUrl
       );
       expect(url.toString()).toBe('https://demotiles.maplibre.org/tiles/1/2/3.pbf?key=secret&v=2');
